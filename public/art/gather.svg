@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 540">
+  <rect width="720" height="540" fill="#d9dfc8"/>
+  <circle cx="615" cy="89" r="100" fill="#f1b58d" opacity=".8"/>
+  <rect x="52" y="50" width="616" height="440" rx="18" fill="#f7f1e7"/>
+  <path d="M52 68q0-18 18-18h580q18 0 18 18v48H52Z" fill="#394b3e"/>
+  <circle cx="79" cy="84" r="5" fill="#f2b28f"/><circle cx="99" cy="84" r="5" fill="#f2d28f"/><circle cx="119" cy="84" r="5" fill="#aad0a0"/>
+  <text x="87" y="191" fill="#546550" font-family="Arial,sans-serif" font-size="12" letter-spacing="4">MAKE ROOM AT THE TABLE</text>
+  <text x="83" y="274" fill="#283a30" font-family="Georgia,serif" font-size="73" letter-spacing="-4">Gather</text>
+  <text x="87" y="309" fill="#697363" font-family="Arial,sans-serif" font-size="15">Good things happen when we come together.</text>
+  <rect x="87" y="341" width="145" height="42" rx="21" fill="#d7795f"/>
+  <text x="113" y="367" fill="#fff8ef" font-family="Arial,sans-serif" font-size="12">Find your people ↗</text>
+  <g transform="translate(470 202)">
+    <circle cx="78" cy="92" r="86" fill="#e8b290"/>
+    <circle cx="78" cy="92" r="62" fill="#f5d6b3"/>
+    <circle cx="78" cy="92" r="35" fill="#a5ad78"/>
+    <circle cx="78" cy="92" r="16" fill="#e8b290"/>
+    <path d="M78 20c-18 31-22 43-12 55m34-43c-19 20-26 32-22 48m-48 0c28 4 39 13 43 29m65-8c-28-4-40-1-52 15" fill="none" stroke="#718363" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="49" cy="64" r="8" fill="#d7795f"/><circle cx="108" cy="65" r="8" fill="#d7795f"/><circle cx="46" cy="117" r="8" fill="#d7795f"/><circle cx="109" cy="119" r="8" fill="#d7795f"/>
+  </g>
+  <text x="84" y="444" fill="#9b9587" font-family="Arial,sans-serif" font-size="10" letter-spacing="2">A COMMUNITY FOR SHARING MEALS, STORIES &amp; GOOD IDEAS</text>
+</svg>

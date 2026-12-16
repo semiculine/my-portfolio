@@ -1,0 +1,14 @@
+---
+import Layout from "../layouts/Layout.astro";
+import AdminDashboard from "../components/AdminDashboard";
+---
+
+<Layout
+  title="Private Dashboard — Colin Esperanza"
+  description="Private portfolio content management."
+  noindex
+>
+  <main class="admin-route">
+    <AdminDashboard client:load />
+  </main>
+</Layout>

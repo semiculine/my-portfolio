@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 760">
+  <rect width="600" height="760" fill="#e4c7b9"/>
+  <rect x="52" y="47" width="496" height="666" rx="12" fill="#faf3e9"/>
+  <path d="M52 60q0-13 13-13h470q13 0 13 13v181H52Z" fill="#9c8279"/>
+  <path d="M109 139c45-55 79-55 121 0s76 55 121 0 76-55 140 0" fill="none" stroke="#e6cbb2" stroke-width="3"/>
+  <circle cx="156" cy="103" r="11" fill="#edb58f"/><circle cx="228" cy="176" r="10" fill="#f3d39e"/><circle cx="320" cy="107" r="12" fill="#e8a59c"/><circle cx="424" cy="169" r="10" fill="#c6d0a6"/>
+  <text x="300" y="302" text-anchor="middle" fill="#8d786a" font-family="Arial,sans-serif" font-size="12" letter-spacing="5">YOU'RE INVITED TO</text>
+  <text x="300" y="384" text-anchor="middle" fill="#51443d" font-family="Georgia,serif" font-size="64" font-style="italic">a little</text>
+  <text x="300" y="455" text-anchor="middle" fill="#51443d" font-family="Georgia,serif" font-size="68">gathering</text>
+  <path d="M204 489h192" stroke="#d3a18f" stroke-width="2"/>
+  <text x="300" y="541" text-anchor="middle" fill="#7e6e62" font-family="Arial,sans-serif" font-size="15" letter-spacing="2">SUNDAY · 2 PM · THE GARDEN</text>
+  <text x="300" y="584" text-anchor="middle" fill="#a39284" font-family="Arial,sans-serif" font-size="12">come as you are, stay for a while</text>
+  <g fill="#c18d7c"><path d="M118 633q18-44 36 0-18 45-36 0Z"/><path d="M446 633q18-44 36 0-18 45-36 0Z"/></g>
+  <g fill="#e1b599"><circle cx="135" cy="622" r="8"/><circle cx="463" cy="622" r="8"/></g>
+</svg>

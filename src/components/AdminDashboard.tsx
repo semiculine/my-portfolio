@@ -1,0 +1,615 @@
+import { useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { ArrowLeft, Check, ChevronDown, Github, ImagePlus, LogOut, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { artworkFilters, type ArtworkCategory } from "../data/artworks";
+import type { ArtworkRecord, ProjectRecord } from "../lib/content-types";
+import { isSupabaseConfigured, supabase } from "../lib/supabase";
+
+const adminEmail = "cnesperanza707@gmail.com";
+const projectCategories = ["Full-Stack", "Frontend / UI-UX"] as const;
+const allowedImageTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const maxImageSize = 10 * 1024 * 1024;
+
+interface ProjectDraft {
+  title: string;
+  category: string;
+  period: string;
+  description: string;
+  highlights: string;
+  tech_stack: string[];
+  live_url: string;
+  repo_url: string;
+  thumbnail_url: string;
+  featured: boolean;
+}
+
+interface ArtworkDraft {
+  title: string;
+  category: ArtworkCategory;
+  tools: string[];
+  description: string;
+  image_url: string;
+}
+
+const emptyProject = (): ProjectDraft => ({
+  title: "",
+  category: "Frontend / UI-UX",
+  period: "",
+  description: "",
+  highlights: "",
+  tech_stack: [],
+  live_url: "",
+  repo_url: "",
+  thumbnail_url: "",
+  featured: false,
+});
+
+const emptyArtwork = (): ArtworkDraft => ({
+  title: "",
+  category: "Original Characters",
+  tools: [],
+  description: "",
+  image_url: "",
+});
+
+function messageFrom(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return "An unexpected error occurred. Please try again.";
+}
+
+function TagField({
+  label,
+  values,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  values: string[];
+  onChange: (values: string[]) => void;
+  placeholder: string;
+}) {
+  const [input, setInput] = useState("");
+
+  function addTag(value: string) {
+    const tag = value.trim().replace(/,$/, "").trim();
+    if (!tag || values.some((existing) => existing.toLowerCase() === tag.toLowerCase())) return;
+    onChange([...values, tag]);
+    setInput("");
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" || event.key === ",") {
+      event.preventDefault();
+      addTag(input);
+    } else if (event.key === "Backspace" && !input && values.length > 0) {
+      onChange(values.slice(0, -1));
+    }
+  }
+
+  return (
+    <label className="admin-field">
+      <span>{label}</span>
+      <div className="admin-tag-control">
+        {values.map((value) => (
+          <span className="admin-tag" key={value}>
+            {value}
+            <button type="button" onClick={() => onChange(values.filter((tag) => tag !== value))} aria-label={`Remove ${value}`}>
+              <X size={12} />
+            </button>
+          </span>
+        ))}
+        <input
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={handleKeyDown}
+          onBlur={() => addTag(input)}
+          placeholder={values.length ? "Add another…" : placeholder}
+        />
+      </div>
+      <small>Press Enter or comma after each item.</small>
+    </label>
+  );
+}
+
+function ImageUploader({
+  folder,
+  value,
+  onUploaded,
+}: {
+  folder: "projects" | "artworks";
+  value: string;
+  onUploaded: (url: string) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+
+  async function uploadFile(file?: File) {
+    if (!file) return;
+    setUploadError("");
+
+    if (!allowedImageTypes.includes(file.type)) {
+      setUploadError("Choose a JPG, PNG, WebP, or GIF image.");
+      return;
+    }
+    if (file.size > maxImageSize) {
+      setUploadError("Images must be 10 MB or smaller.");
+      return;
+    }
+    if (!supabase) {
+      setUploadError("Supabase is not configured for this deployment.");
+      return;
+    }
+
+    setUploading(true);
+    const safeName = file.name.replace(/[^\w.-]+/g, "-");
+    const path = `${folder}/${crypto.randomUUID()}-${safeName}`;
+
+    try {
+      const { error } = await supabase.storage
+        .from("portfolio-media")
+        .upload(path, file, { cacheControl: "3600", contentType: file.type, upsert: false });
+      if (error) throw error;
+
+      const { data } = supabase.storage.from("portfolio-media").getPublicUrl(path);
+      onUploaded(data.publicUrl);
+    } catch (error) {
+      setUploadError(`Upload failed: ${messageFrom(error)}`);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    void uploadFile(event.target.files?.[0]);
+    event.target.value = "";
+  }
+
+  function handleDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    void uploadFile(event.dataTransfer.files[0]);
+  }
+
+  return (
+    <div className="admin-field">
+      <span>Image upload</span>
+      <label
+        className={`admin-dropzone ${uploading ? "is-uploading" : ""}`}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={handleDrop}
+      >
+        <input type="file" accept=".jpg,.jpeg,.png,.webp,.gif" onChange={handleFileChange} disabled={uploading} />
+        {value ? <img src={value} alt="Current upload preview" /> : <ImagePlus size={21} />}
+        <span>{uploading ? "Uploading…" : value ? "Drop or choose to replace image" : "Drop an image here or browse"}</span>
+        <small>JPG, PNG, WebP, or GIF · up to 10 MB</small>
+      </label>
+      {uploadError && <small className="admin-inline-error" role="alert">{uploadError}</small>}
+    </div>
+  );
+}
+
+export default function AdminDashboard() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [authMessage, setAuthMessage] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [email, setEmail] = useState(adminEmail);
+  const [password, setPassword] = useState("");
+  const [tab, setTab] = useState<"projects" | "artworks">("projects");
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [artworks, setArtworks] = useState<ArtworkRecord[]>([]);
+  const [loadingEntries, setLoadingEntries] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [entryError, setEntryError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [projectDraft, setProjectDraft] = useState<ProjectDraft>(emptyProject);
+  const [artworkDraft, setArtworkDraft] = useState<ArtworkDraft>(emptyArtwork);
+  const [editingProject, setEditingProject] = useState<string | null>(null);
+  const [editingArtwork, setEditingArtwork] = useState<string | null>(null);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !isSupabaseConfigured) {
+      setCheckingAuth(false);
+      return;
+    }
+
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+      const userEmail = nextSession?.user.email?.trim().toLowerCase();
+      if (nextSession && userEmail !== adminEmail) {
+        setSession(null);
+        setAuthMessage(`This dashboard is only available to ${adminEmail}.`);
+        window.setTimeout(() => {
+          void client.auth.signOut({ scope: "local" }).then(({ error }) => {
+            if (error) setAuthMessage(`Could not clear the unauthorized session: ${error.message}`);
+          });
+        }, 0);
+      } else {
+        setSession(nextSession);
+        if (nextSession) setAuthMessage("");
+      }
+      setCheckingAuth(false);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  async function loadEntries() {
+    if (!supabase) return;
+    setLoadingEntries(true);
+    setEntryError("");
+
+    try {
+      const [projectResult, artworkResult] = await Promise.all([
+        supabase.from("projects").select("*").order("featured", { ascending: false }).order("created_at", { ascending: false }).returns<ProjectRecord[]>(),
+        supabase.from("artworks").select("*").order("created_at", { ascending: false }).returns<ArtworkRecord[]>(),
+      ]);
+
+      if (projectResult.error) throw projectResult.error;
+      if (artworkResult.error) throw artworkResult.error;
+      setProjects(projectResult.data);
+      setArtworks(artworkResult.data);
+    } catch (error) {
+      setEntryError(`Could not load dashboard content: ${messageFrom(error)}`);
+    } finally {
+      setLoadingEntries(false);
+    }
+  }
+
+  useEffect(() => {
+    if (session) void loadEntries();
+  }, [session]);
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    setAuthBusy(true);
+    setAuthMessage("");
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) setAuthMessage(error.message);
+    } catch (error) {
+      setAuthMessage(`Sign in failed: ${messageFrom(error)}`);
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function signInWithGithub() {
+    if (!supabase) return;
+    setAuthBusy(true);
+    setAuthMessage("");
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "github",
+        options: { redirectTo: `${window.location.origin}/admin/` },
+      });
+      if (error) setAuthMessage(error.message);
+    } catch (error) {
+      setAuthMessage(`GitHub sign in failed: ${messageFrom(error)}`);
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function signOut() {
+    if (!supabase) return;
+    setAuthBusy(true);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) setAuthMessage(`Sign out failed: ${error.message}`);
+    } catch (error) {
+      setAuthMessage(`Sign out failed: ${messageFrom(error)}`);
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function saveProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    setSaving(true);
+    setEntryError("");
+    setNotice("");
+
+    const payload = {
+      title: projectDraft.title.trim(),
+      category: projectDraft.category,
+      period: projectDraft.period.trim(),
+      description: projectDraft.description.trim(),
+      highlights: projectDraft.highlights.split("\n").map((item) => item.trim()).filter(Boolean),
+      tech_stack: projectDraft.tech_stack,
+      live_url: projectDraft.live_url.trim() || null,
+      repo_url: projectDraft.repo_url.trim() || null,
+      thumbnail_url: projectDraft.thumbnail_url.trim() || null,
+      featured: projectDraft.featured,
+    };
+
+    try {
+      const result = editingProject
+        ? await supabase.from("projects").update(payload).eq("id", editingProject)
+        : await supabase.from("projects").insert(payload);
+      if (result.error) throw result.error;
+      await loadEntries();
+      setProjectDraft(emptyProject());
+      setEditingProject(null);
+      setNotice(editingProject ? "Project updated." : "Project added.");
+    } catch (error) {
+      setEntryError(`Could not save project: ${messageFrom(error)}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveArtwork(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    setSaving(true);
+    setEntryError("");
+    setNotice("");
+
+    const payload = {
+      title: artworkDraft.title.trim(),
+      category: artworkDraft.category,
+      tools: artworkDraft.tools,
+      description: artworkDraft.description.trim(),
+      image_url: artworkDraft.image_url.trim(),
+    };
+
+    try {
+      const result = editingArtwork
+        ? await supabase.from("artworks").update(payload).eq("id", editingArtwork)
+        : await supabase.from("artworks").insert(payload);
+      if (result.error) throw result.error;
+      await loadEntries();
+      setArtworkDraft(emptyArtwork());
+      setEditingArtwork(null);
+      setNotice(editingArtwork ? "Artwork updated." : "Artwork added.");
+    } catch (error) {
+      setEntryError(`Could not save artwork: ${messageFrom(error)}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function editProject(project: ProjectRecord) {
+    setTab("projects");
+    setEditingProject(project.id);
+    setProjectDraft({
+      title: project.title,
+      category: project.category,
+      period: project.period,
+      description: project.description,
+      highlights: project.highlights.join("\n"),
+      tech_stack: project.tech_stack,
+      live_url: project.live_url ?? "",
+      repo_url: project.repo_url ?? "",
+      thumbnail_url: project.thumbnail_url ?? "",
+      featured: project.featured,
+    });
+    setNotice("");
+  }
+
+  function editArtwork(artwork: ArtworkRecord) {
+    const category = artworkFilters.find(
+      (item): item is ArtworkCategory => item !== "All" && item === artwork.category,
+    ) ?? "Original Characters";
+    setTab("artworks");
+    setEditingArtwork(artwork.id);
+    setArtworkDraft({
+      title: artwork.title,
+      category,
+      tools: artwork.tools,
+      description: artwork.description,
+      image_url: artwork.image_url,
+    });
+    setNotice("");
+  }
+
+  async function deleteProject(project: ProjectRecord) {
+    if (!supabase || !window.confirm(`Delete “${project.title}”? This cannot be undone.`)) return;
+    setEntryError("");
+    setNotice("");
+    try {
+      const { error } = await supabase.from("projects").delete().eq("id", project.id);
+      if (error) throw error;
+      if (editingProject === project.id) {
+        setProjectDraft(emptyProject());
+        setEditingProject(null);
+      }
+      await loadEntries();
+      setNotice("Project deleted.");
+    } catch (error) {
+      setEntryError(`Could not delete project: ${messageFrom(error)}`);
+    }
+  }
+
+  async function deleteArtwork(artwork: ArtworkRecord) {
+    if (!supabase || !window.confirm(`Delete “${artwork.title}”? This cannot be undone.`)) return;
+    setEntryError("");
+    setNotice("");
+    try {
+      const { error } = await supabase.from("artworks").delete().eq("id", artwork.id);
+      if (error) throw error;
+      if (editingArtwork === artwork.id) {
+        setArtworkDraft(emptyArtwork());
+        setEditingArtwork(null);
+      }
+      await loadEntries();
+      setNotice("Artwork deleted.");
+    } catch (error) {
+      setEntryError(`Could not delete artwork: ${messageFrom(error)}`);
+    }
+  }
+
+  if (checkingAuth) {
+    return <div className="admin-loading"><span className="admin-spinner" /> Checking your session…</div>;
+  }
+
+  if (!session) {
+    return (
+      <section className="admin-login-wrap">
+        <a className="admin-back-link" href="/"><ArrowLeft size={15} /> Back to portfolio</a>
+        <div className="admin-login-card">
+          <div className="admin-brand-mark">ce</div>
+          <p className="admin-eyebrow">PRIVATE WORKSPACE</p>
+          <h1>Welcome back.</h1>
+          <p className="admin-login-copy">Sign in with the account authorized to manage this portfolio.</p>
+          {!isSupabaseConfigured && (
+            <div className="admin-config-warning" role="status">
+              <strong>Supabase is not connected yet.</strong>
+              <span>Copy <code>.env.example</code> to <code>.env</code>, add your Supabase URL and anon key, then restart Astro. Set the same values as GitHub repository secrets for deployment.</span>
+            </div>
+          )}
+          {authMessage && <p className="admin-alert" role="alert">{authMessage}</p>}
+          <form className="admin-login-form" onSubmit={signIn}>
+            <label className="admin-field">
+              <span>Email</span>
+              <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={!isSupabaseConfigured || authBusy} />
+            </label>
+            <label className="admin-field">
+              <span>Password</span>
+              <input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={!isSupabaseConfigured || authBusy} />
+            </label>
+            <button className="admin-primary-button" type="submit" disabled={!isSupabaseConfigured || authBusy}>
+              {authBusy ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
+          <div className="admin-divider"><span>or</span></div>
+          <button className="admin-github-button" onClick={signInWithGithub} disabled={!isSupabaseConfigured || authBusy}>
+            <Github size={17} /> Continue with GitHub
+          </button>
+          <p className="admin-login-footnote">Access is limited to {adminEmail}.</p>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="admin-dashboard">
+      <header className="admin-topbar">
+        <a className="admin-brand" href="/"><span className="admin-brand-mark">ce</span><span>Portfolio <b>/</b> Admin</span></a>
+        <div className="admin-account">
+          <span className="admin-account-email">{session.user.email}</span>
+          <button className="admin-icon-button" onClick={() => void loadEntries()} disabled={loadingEntries} aria-label="Refresh entries" title="Refresh entries"><RefreshCw size={16} /></button>
+          <button className="admin-signout" onClick={() => void signOut()} disabled={authBusy}><LogOut size={15} /> Sign out</button>
+        </div>
+      </header>
+
+      <div className="admin-content">
+        <div className="admin-heading-row">
+          <div>
+            <p className="admin-eyebrow">CONTENT STUDIO</p>
+            <h1>Your portfolio, <span>your way.</span></h1>
+            <p className="admin-subheading">Add a project or artwork and it appears on the public portfolio.</p>
+          </div>
+          <span className="admin-secure-pill"><span /> Signed in securely</span>
+        </div>
+
+        {(entryError || authMessage) && <p className="admin-alert" role="alert">{entryError || authMessage}</p>}
+        {notice && <p className="admin-success" role="status"><Check size={15} /> {notice}</p>}
+        {loadingEntries && <p className="admin-loading-inline"><span className="admin-spinner" /> Loading entries…</p>}
+
+        <div className="admin-tabs" role="tablist" aria-label="Manage content">
+          <button className={tab === "projects" ? "is-active" : ""} role="tab" aria-selected={tab === "projects"} onClick={() => setTab("projects")}>
+            Manage Projects <span>{projects.length}</span>
+          </button>
+          <button className={tab === "artworks" ? "is-active" : ""} role="tab" aria-selected={tab === "artworks"} onClick={() => setTab("artworks")}>
+            Manage Artworks <span>{artworks.length}</span>
+          </button>
+        </div>
+
+        {tab === "projects" ? (
+          <div className="admin-workspace">
+            <form className="admin-form-card" onSubmit={saveProject}>
+              <div className="admin-form-heading">
+                <div className="admin-form-icon"><Plus size={17} /></div>
+                <div>
+                  <h2>{editingProject ? "Edit project" : "Add a project"}</h2>
+                  <p>Share what you built and how you built it.</p>
+                </div>
+              </div>
+              <label className="admin-field"><span>Project title</span><input value={projectDraft.title} onChange={(event) => setProjectDraft({ ...projectDraft, title: event.target.value })} required maxLength={100} placeholder="e.g. Community Pantry" /></label>
+              <div className="admin-field-row">
+                <label className="admin-field"><span>Category</span><span className="admin-select-wrap"><select value={projectDraft.category} onChange={(event) => setProjectDraft({ ...projectDraft, category: event.target.value })}>{projectCategories.map((category) => <option key={category}>{category}</option>)}</select><ChevronDown size={15} /></span></label>
+                <label className="admin-field"><span>Period</span><input value={projectDraft.period} onChange={(event) => setProjectDraft({ ...projectDraft, period: event.target.value })} required placeholder="2025 or 2024 — now" /></label>
+              </div>
+              <label className="admin-field"><span>Description</span><textarea value={projectDraft.description} onChange={(event) => setProjectDraft({ ...projectDraft, description: event.target.value })} required rows={3} maxLength={800} placeholder="What does this project do?" /></label>
+              <label className="admin-field"><span>Highlights</span><textarea value={projectDraft.highlights} onChange={(event) => setProjectDraft({ ...projectDraft, highlights: event.target.value })} rows={4} placeholder={"One highlight per line\nWhat you contributed, decisions, outcomes…"} /><small>Each line becomes a bullet in the case study.</small></label>
+              <TagField label="Tech stack" values={projectDraft.tech_stack} onChange={(tech_stack) => setProjectDraft({ ...projectDraft, tech_stack })} placeholder="Add a technology…" />
+              <div className="admin-field-row">
+                <label className="admin-field"><span>Live URL <small>Optional</small></span><input type="url" value={projectDraft.live_url} onChange={(event) => setProjectDraft({ ...projectDraft, live_url: event.target.value })} placeholder="https://" /></label>
+                <label className="admin-field"><span>Repository URL <small>Optional</small></span><input type="url" value={projectDraft.repo_url} onChange={(event) => setProjectDraft({ ...projectDraft, repo_url: event.target.value })} placeholder="https://github.com/…" /></label>
+              </div>
+              <ImageUploader folder="projects" value={projectDraft.thumbnail_url} onUploaded={(thumbnail_url) => setProjectDraft((draft) => ({ ...draft, thumbnail_url }))} />
+              <label className="admin-field"><span>Thumbnail URL <small>Optional</small></span><input type="url" value={projectDraft.thumbnail_url} onChange={(event) => setProjectDraft({ ...projectDraft, thumbnail_url: event.target.value })} placeholder="Uploaded image URL" /></label>
+              <label className="admin-checkbox"><input type="checkbox" checked={projectDraft.featured} onChange={(event) => setProjectDraft({ ...projectDraft, featured: event.target.checked })} /><span>Feature this project at the top</span></label>
+              <div className="admin-form-actions">
+                {editingProject && <button className="admin-secondary-button" type="button" onClick={() => { setProjectDraft(emptyProject()); setEditingProject(null); }}>Cancel edit</button>}
+                <button className="admin-primary-button" type="submit" disabled={saving}>{saving ? "Saving…" : editingProject ? "Save changes" : "Add project"}</button>
+              </div>
+            </form>
+
+            <section className="admin-list-card">
+              <div className="admin-list-heading"><div><h2>Projects</h2><p>{projects.length} {projects.length === 1 ? "entry" : "entries"}</p></div><span className="admin-list-count">{projects.length.toString().padStart(2, "0")}</span></div>
+              <div className="admin-record-list">
+                {projects.map((project) => (
+                  <article className="admin-record" key={project.id}>
+                    {project.thumbnail_url ? <img className="admin-record-image" src={project.thumbnail_url} alt="" /> : <span className="admin-record-image admin-record-placeholder"><ImagePlus size={17} /></span>}
+                    <div className="admin-record-copy"><strong>{project.title}</strong><span>{project.category} · {project.period}{project.featured ? " · Featured" : ""}</span></div>
+                    <div className="admin-record-actions">
+                      <button onClick={() => editProject(project)} aria-label={`Edit ${project.title}`} title="Edit"><Pencil size={15} /></button>
+                      <button className="is-danger" onClick={() => void deleteProject(project)} aria-label={`Delete ${project.title}`} title="Delete"><Trash2 size={15} /></button>
+                    </div>
+                  </article>
+                ))}
+                {!projects.length && !loadingEntries && <p className="admin-empty-list">No projects yet. Add your first one here.</p>}
+              </div>
+            </section>
+          </div>
+        ) : (
+          <div className="admin-workspace">
+            <form className="admin-form-card" onSubmit={saveArtwork}>
+              <div className="admin-form-heading">
+                <div className="admin-form-icon is-coral"><ImagePlus size={17} /></div>
+                <div>
+                  <h2>{editingArtwork ? "Edit artwork" : "Add artwork"}</h2>
+                  <p>Add a piece to your illustration gallery.</p>
+                </div>
+              </div>
+              <label className="admin-field"><span>Artwork title</span><input value={artworkDraft.title} onChange={(event) => setArtworkDraft({ ...artworkDraft, title: event.target.value })} required maxLength={100} placeholder="e.g. Evening Light" /></label>
+              <label className="admin-field"><span>Category</span><span className="admin-select-wrap"><select value={artworkDraft.category} onChange={(event) => setArtworkDraft({ ...artworkDraft, category: event.target.value as ArtworkCategory })}>{artworkFilters.filter((category): category is ArtworkCategory => category !== "All").map((category) => <option key={category}>{category}</option>)}</select><ChevronDown size={15} /></span></label>
+              <label className="admin-field"><span>Description</span><textarea value={artworkDraft.description} onChange={(event) => setArtworkDraft({ ...artworkDraft, description: event.target.value })} required rows={3} maxLength={500} placeholder="A little about this piece…" /></label>
+              <TagField label="Tools" values={artworkDraft.tools} onChange={(tools) => setArtworkDraft({ ...artworkDraft, tools })} placeholder="e.g. Procreate…" />
+              <ImageUploader folder="artworks" value={artworkDraft.image_url} onUploaded={(image_url) => setArtworkDraft((draft) => ({ ...draft, image_url }))} />
+              <label className="admin-field"><span>Image URL</span><input type="url" value={artworkDraft.image_url} onChange={(event) => setArtworkDraft({ ...artworkDraft, image_url: event.target.value })} required placeholder="Upload an image or paste a public URL" /></label>
+              <div className="admin-form-actions">
+                {editingArtwork && <button className="admin-secondary-button" type="button" onClick={() => { setArtworkDraft(emptyArtwork()); setEditingArtwork(null); }}>Cancel edit</button>}
+                <button className="admin-primary-button" type="submit" disabled={saving}>{saving ? "Saving…" : editingArtwork ? "Save changes" : "Add artwork"}</button>
+              </div>
+            </form>
+
+            <section className="admin-list-card">
+              <div className="admin-list-heading"><div><h2>Artworks</h2><p>{artworks.length} {artworks.length === 1 ? "entry" : "entries"}</p></div><span className="admin-list-count">{artworks.length.toString().padStart(2, "0")}</span></div>
+              <div className="admin-record-list">
+                {artworks.map((artwork) => (
+                  <article className="admin-record" key={artwork.id}>
+                    <img className="admin-record-image" src={artwork.image_url} alt="" />
+                    <div className="admin-record-copy"><strong>{artwork.title}</strong><span>{artwork.category} · {artwork.tools.join(", ") || "No tools listed"}</span></div>
+                    <div className="admin-record-actions">
+                      <button onClick={() => editArtwork(artwork)} aria-label={`Edit ${artwork.title}`} title="Edit"><Pencil size={15} /></button>
+                      <button className="is-danger" onClick={() => void deleteArtwork(artwork)} aria-label={`Delete ${artwork.title}`} title="Delete"><Trash2 size={15} /></button>
+                    </div>
+                  </article>
+                ))}
+                {!artworks.length && !loadingEntries && <p className="admin-empty-list">No artwork yet. Add your first piece here.</p>}
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,99 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Navbar from "../components/Navbar";
+import Hero from "../components/Hero";
+import Projects from "../components/Projects";
+import ArtGallery from "../components/ArtGallery";
+
+const currentYear = new Date().getFullYear();
+---
+
+<Layout>
+  <Navbar client:load />
+  <main>
+    <Hero client:load />
+
+    <section class="section section-projects" id="projects">
+      <div class="section-inner">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-mark">01</span> Selected work</p>
+            <h2>Building things<br /><span class="text-gradient">that matter.</span></h2>
+          </div>
+          <p class="section-intro">
+            Thoughtful engineering meets a human-centered point of view. A few projects I'm proud of.
+          </p>
+        </div>
+        <Projects client:load />
+      </div>
+    </section>
+
+    <section class="section section-art" id="illustration">
+      <div class="section-inner">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-mark coral">02</span> Outside the IDE</p>
+            <h2>A little more<br /><span class="text-coral">colorful.</span></h2>
+          </div>
+          <p class="section-intro">
+            Character studies, little worlds, and design experiments. Illustration is where I get to play.
+          </p>
+        </div>
+        <ArtGallery client:load />
+      </div>
+    </section>
+
+    <section class="section section-about" id="about">
+      <div class="section-inner about-grid">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-mark">03</span> A bit about me</p>
+          <h2>Curious by nature.<br /><span class="text-gradient">Builder by choice.</span></h2>
+        </div>
+        <div class="about-copy">
+          <p>
+            I'm Colin — a Computer Science &amp; Engineering student at Santa Clara University,
+            where I'm also pursuing minors in Mathematics and Animation &amp; Illustration. I love
+            making useful things feel a little more human, whether that's through a thoughtful
+            interface or a character with too much personality.
+          </p>
+          <p>
+            On campus, I'm a Resident Assistant, building community and showing up for the people
+            around me. In the studio and in code, I'm always learning, making, and looking for the
+            next interesting problem.
+          </p>
+          <div class="about-facts">
+            <div><span class="fact-label">Currently</span><span>SCU · Class of 2028</span></div>
+            <div><span class="fact-label">Studying</span><span>Computer Science &amp; Engineering</span></div>
+            <div><span class="fact-label">Also into</span><span>UI/UX · Illustration · Animation</span></div>
+          </div>
+          <div class="skill-list" aria-label="Skills">
+            <span>TypeScript</span><span>React</span><span>Astro</span><span>Node.js</span>
+            <span>Figma</span><span>Procreate</span><span>Adobe Illustrator</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" id="contact">
+    <div class="section-inner">
+      <div class="footer-main">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-mark coral">04</span> Let's make something</p>
+          <h2>Have a good one<br />in mind? <a href="mailto:cnesperanza707@gmail.com">Let's talk<span>↗</span></a></h2>
+        </div>
+        <div class="footer-links">
+          <a href="mailto:cnesperanza707@gmail.com">Email <span>↗</span></a>
+          <a href="https://github.com/semiculine" target="_blank" rel="noreferrer">GitHub <span>↗</span></a>
+          <a href="https://linkedin.com/in/colinesperanza" target="_blank" rel="noreferrer">LinkedIn <span>↗</span></a>
+          <a class="commission-link" href="https://ko-fi.com/" target="_blank" rel="noreferrer">Have an art commission in mind? <span>Ko-fi ↗</span></a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <a class="footer-brand" href="#top"><span class="brand-mark">ce</span> Colin Esperanza</a>
+        <span>Designed &amp; made with care · © {currentYear}</span>
+        <a href="#top">Back to top ↑</a>
+      </div>
+    </div>
+  </footer>
+</Layout>

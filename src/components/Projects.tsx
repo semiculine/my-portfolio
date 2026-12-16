@@ -66,12 +66,19 @@ function ProjectDialog({ project, onClose }: { project: Project; onClose: () => 
 export default function Projects() {
   const [filter, setFilter] = useState<Filter>("All");
   const [selected, setSelected] = useState<Project | null>(null);
-  const [projectList, setProjectList] = useState(localProjects);
+  const [projectList, setProjectList] = useState<Project[]>(() =>
+    isSupabaseConfigured ? [] : localProjects,
+  );
+  const [loading, setLoading] = useState(isSupabaseConfigured);
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     const client = supabase;
-    if (!isSupabaseConfigured || !client) return;
+    if (!isSupabaseConfigured || !client) {
+      setProjectList(localProjects);
+      setLoading(false);
+      return;
+    }
 
     let active = true;
     void (async () => {
@@ -85,17 +92,21 @@ export default function Projects() {
 
         if (!active) return;
         if (error) {
+          setProjectList(localProjects);
           setLoadError(`Live projects could not be loaded: ${error.message}`);
           return;
         }
 
-        setProjectList(data.map(mapProjectRecord));
+        setProjectList(data.length > 0 ? data.map(mapProjectRecord) : localProjects);
         setLoadError("");
       } catch (error) {
         if (active) {
+          setProjectList(localProjects);
           const reason = error instanceof Error ? error.message : "Unexpected network error.";
           setLoadError(`Live projects could not be loaded: ${reason}`);
         }
+      } finally {
+        if (active) setLoading(false);
       }
     })();
     return () => {
@@ -108,7 +119,7 @@ export default function Projects() {
   );
 
   return (
-    <div className="projects-area">
+    <div className="projects-area" aria-busy={loading}>
       {loadError && <p className="content-load-error" role="status">{loadError} Showing local projects instead.</p>}
       <div className="filter-row" role="tablist" aria-label="Filter projects">
         {filters.map((item) => (
@@ -123,8 +134,16 @@ export default function Projects() {
             <span>{item}</span>
           </button>
         ))}
-        <span className="filter-count">{visibleProjects.length.toString().padStart(2, "0")} projects</span>
+        <span className="filter-count">
+          {loading ? "Loading…" : `${visibleProjects.length.toString().padStart(2, "0")} projects`}
+        </span>
       </div>
+      {loading ? (
+        <div className="content-loading-placeholder" role="status">
+          <span className="admin-spinner" aria-hidden="true" />
+          <span>Loading projects…</span>
+        </div>
+      ) : (
       <motion.div className="projects-grid" layout>
         <AnimatePresence mode="popLayout">
           {visibleProjects.map((project) => (
@@ -196,7 +215,8 @@ export default function Projects() {
           ))}
         </AnimatePresence>
       </motion.div>
-      {visibleProjects.length === 0 && (
+      )}
+      {!loading && visibleProjects.length === 0 && (
         <p className="empty-content">No projects in this category yet.</p>
       )}
       <AnimatePresence>

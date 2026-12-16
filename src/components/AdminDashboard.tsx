@@ -21,6 +21,7 @@ import {
 import type { ArtworkRecord, ProjectRecord } from "../lib/content-types";
 import { withBase } from "../lib/paths";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
+import { useAstroPageLoad } from "../lib/use-astro-page-load";
 
 const adminEmail = "cnesperanza707@gmail.com";
 const projectCategories = ["Full-Stack", "Frontend / UI-UX"] as const;
@@ -285,32 +286,67 @@ export default function AdminDashboard() {
   const [editingProject, setEditingProject] = useState<string | null>(null);
   const [editingArtwork, setEditingArtwork] = useState<string | null>(null);
 
-  useEffect(() => {
+  useAstroPageLoad(() => {
+    let active = true;
     const client = supabase;
     if (!client || !isSupabaseConfigured) {
+      setSession(null);
+      setAuthMessage("Supabase authentication is not configured.");
       setCheckingAuth(false);
-      return;
+      return () => {
+        active = false;
+      };
     }
 
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+    setCheckingAuth(true);
+    let signOutTimeout: number | undefined;
+    function applySession(nextSession: Session | null) {
+      if (!active) return;
       const userEmail = nextSession?.user.email?.trim().toLowerCase();
       if (nextSession && userEmail !== adminEmail) {
         setSession(null);
         setAuthMessage(`This dashboard is only available to ${adminEmail}.`);
-        window.setTimeout(() => {
-          void client.auth.signOut({ scope: "local" }).then(({ error }) => {
-            if (error) setAuthMessage(`Could not clear the unauthorized session: ${error.message}`);
-          });
+        signOutTimeout = window.setTimeout(() => {
+          void client.auth.signOut({ scope: "local" })
+            .then(({ error }) => {
+              if (error && active) setAuthMessage(`Could not clear the unauthorized session: ${error.message}`);
+            })
+            .catch((error: unknown) => {
+              if (active) setAuthMessage(`Could not clear the unauthorized session: ${messageFrom(error)}`);
+            });
         }, 0);
       } else {
         setSession(nextSession);
         if (nextSession) setAuthMessage("");
       }
       setCheckingAuth(false);
+    }
+
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+      applySession(nextSession);
     });
 
-    return () => subscription.unsubscribe();
-  }, []);
+    void (async () => {
+      try {
+        const { data, error } = await client.auth.getSession();
+        if (error) throw error;
+        applySession(data.session);
+      } catch (error) {
+        if (active) {
+          setSession(null);
+          setAuthMessage(`Could not check your session: ${messageFrom(error)}`);
+        }
+      } finally {
+        if (active) setCheckingAuth(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+      if (signOutTimeout !== undefined) window.clearTimeout(signOutTimeout);
+    };
+  });
 
   async function loadEntries() {
     if (!supabase) return;

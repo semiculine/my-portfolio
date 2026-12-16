@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUpRight, Check, Clock3, ImagePlus } from "lucide-react";
 import type { CommissionSettings, CommissionTier } from "../lib/content-types";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
+import { useAstroPageLoad } from "../lib/use-astro-page-load";
 
 const closedSettings: CommissionSettings = {
   id: 1,
@@ -34,14 +35,18 @@ export default function CommissionsPage() {
   const [description, setDescription] = useState("");
   const [referenceLinks, setReferenceLinks] = useState("");
 
-  useEffect(() => {
+  useAstroPageLoad(() => {
+    let active = true;
     const client = supabase;
     if (!client || !isSupabaseConfigured) {
       setLoading(false);
-      return;
+      return () => {
+        active = false;
+      };
     }
 
-    let active = true;
+    setLoading(true);
+    setLoadError("");
     void (async () => {
       try {
         const [settingsResult, tiersResult] = await Promise.all([
@@ -66,7 +71,7 @@ export default function CommissionsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  });
 
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

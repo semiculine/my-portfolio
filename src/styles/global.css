@@ -263,6 +263,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--violet); outlin
 .project-thumbnail { width: 100%; height: 100%; object-fit: cover; }
 .content-load-error, .empty-content { margin: 0 0 18px; padding: 12px 15px; border: 1px solid var(--line-strong); border-radius: 9px; color: var(--text-soft); background: var(--surface); font-size: 13px; }
 .content-load-error { border-color: rgba(255,154,131,.32); color: var(--coral); }
+.content-loading-placeholder { display: flex; min-height: 180px; justify-content: center; align-items: center; gap: 9px; margin-top: 16px; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--faint); background: var(--surface); font-size: 12px; }
+.content-loading-placeholder .admin-spinner { width: 13px; height: 13px; }
 .project-dialog .dialog-link + .dialog-link { margin-left: 18px; }
 
 .admin-route { min-height: 100vh; }

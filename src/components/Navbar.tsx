@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownToLine, Menu, Moon, Sun, X } from "lucide-react";
 import { withBase } from "../lib/paths";
+import { useAstroPageLoad } from "../lib/use-astro-page-load";
 
 const links = [
   { label: "Projects", id: "projects", href: `${withBase("")}#projects` },
@@ -17,13 +18,23 @@ export default function Navbar() {
   const [light, setLight] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  useEffect(() => {
-    const storedTheme = window.localStorage.getItem("portfolio-theme");
-    const prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
-    const initialLight = storedTheme ? storedTheme === "light" : prefersLight;
-    setLight(initialLight);
-    document.documentElement.dataset.theme = initialLight ? "light" : "dark";
-  }, []);
+  useAstroPageLoad(() => {
+    let initialLight = false;
+    try {
+      const storedTheme = window.localStorage.getItem("portfolio-theme");
+      const prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+      initialLight = storedTheme ? storedTheme === "light" : prefersLight;
+    } catch (error) {
+      console.error("Could not initialize the portfolio theme.", error);
+    } finally {
+      setLight(initialLight);
+      document.documentElement.dataset.theme = initialLight ? "light" : "dark";
+      document.querySelector('meta[name="theme-color"]')?.setAttribute(
+        "content",
+        initialLight ? "#f8f7f5" : "#09090b",
+      );
+    }
+  });
 
   useEffect(() => {
     const currentPath = window.location.pathname.replace(/\/+$/, "");

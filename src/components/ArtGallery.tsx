@@ -76,12 +76,19 @@ function Lightbox({
 export default function ArtGallery() {
   const [filter, setFilter] = useState<Filter>("All");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [artworkList, setArtworkList] = useState(localArtworks);
+  const [artworkList, setArtworkList] = useState<Artwork[]>(() =>
+    isSupabaseConfigured ? [] : localArtworks,
+  );
+  const [loading, setLoading] = useState(isSupabaseConfigured);
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     const client = supabase;
-    if (!isSupabaseConfigured || !client) return;
+    if (!isSupabaseConfigured || !client) {
+      setArtworkList(localArtworks);
+      setLoading(false);
+      return;
+    }
 
     let active = true;
     void (async () => {
@@ -94,17 +101,21 @@ export default function ArtGallery() {
 
         if (!active) return;
         if (error) {
+          setArtworkList(localArtworks);
           setLoadError(`Live artwork could not be loaded: ${error.message}`);
           return;
         }
 
-        setArtworkList(data.map(mapArtworkRecord));
+        setArtworkList(data.length > 0 ? data.map(mapArtworkRecord) : localArtworks);
         setLoadError("");
       } catch (error) {
         if (active) {
+          setArtworkList(localArtworks);
           const reason = error instanceof Error ? error.message : "Unexpected network error.";
           setLoadError(`Live artwork could not be loaded: ${reason}`);
         }
+      } finally {
+        if (active) setLoading(false);
       }
     })();
     return () => {
@@ -129,7 +140,7 @@ export default function ArtGallery() {
   const nextArtwork = () => moveArtwork(1);
 
   return (
-    <div className="art-gallery">
+    <div className="art-gallery" aria-busy={loading}>
       {loadError && <p className="content-load-error" role="status">{loadError} Showing local artwork instead.</p>}
       <div className="filter-row art-filter-row" role="tablist" aria-label="Filter artwork">
         {artworkFilters.map((item) => (
@@ -145,30 +156,37 @@ export default function ArtGallery() {
           </button>
         ))}
       </div>
-      <motion.div className="art-grid" layout>
-        <AnimatePresence mode="popLayout">
-          {visibleArtworks.map(({ artwork, index }) => (
-            <motion.button
-              className={`art-card art-${artwork.tone}`}
-              key={artwork.id ?? artwork.title}
-              layout
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              transition={{ duration: 0.25 }}
-              onClick={() => setSelectedIndex(index)}
-              aria-label={`Open artwork: ${artwork.title}`}
-            >
-              <img src={artwork.image} alt="" loading="lazy" style={artworkImageStyle(artwork)} />
-              <span className="art-card-overlay">
-                <span><b>{artwork.title}</b><small>{artwork.category}</small></span>
-                <span className="art-card-plus">↗</span>
-              </span>
-            </motion.button>
-          ))}
-        </AnimatePresence>
-      </motion.div>
-      {visibleArtworks.length === 0 && <p className="empty-content">No artwork in this category yet.</p>}
+      {loading ? (
+        <div className="content-loading-placeholder" role="status">
+          <span className="admin-spinner" aria-hidden="true" />
+          <span>Loading artwork…</span>
+        </div>
+      ) : (
+        <motion.div className="art-grid" layout>
+          <AnimatePresence mode="popLayout">
+            {visibleArtworks.map(({ artwork, index }) => (
+              <motion.button
+                className={`art-card art-${artwork.tone}`}
+                key={artwork.id ?? artwork.title}
+                layout
+                initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.25 }}
+                onClick={() => setSelectedIndex(index)}
+                aria-label={`Open artwork: ${artwork.title}`}
+              >
+                <img src={artwork.image} alt="" loading="lazy" style={artworkImageStyle(artwork)} />
+                <span className="art-card-overlay">
+                  <span><b>{artwork.title}</b><small>{artwork.category}</small></span>
+                  <span className="art-card-plus">↗</span>
+                </span>
+              </motion.button>
+            ))}
+          </AnimatePresence>
+        </motion.div>
+      )}
+      {!loading && visibleArtworks.length === 0 && <p className="empty-content">No artwork in this category yet.</p>}
       {!isSupabaseConfigured && (
         <p className="gallery-note"><span>✳</span> Placeholder artwork is shown until Supabase is connected.</p>
       )}

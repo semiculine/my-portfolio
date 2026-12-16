@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, ImagePlus } from "lucide-react";
 import type { ShopCategory, ShopItem } from "../lib/content-types";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
+import { useAstroPageLoad } from "../lib/use-astro-page-load";
 
 const categories = ["All", "Prints", "Stickers", "Digital", "Zines"] as const;
 type ShopFilter = "All" | ShopCategory;
@@ -13,14 +14,18 @@ export default function ShopPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
-  useEffect(() => {
+  useAstroPageLoad(() => {
+    let active = true;
     const client = supabase;
     if (!client || !isSupabaseConfigured) {
       setLoading(false);
-      return;
+      return () => {
+        active = false;
+      };
     }
 
-    let active = true;
+    setLoading(true);
+    setLoadError("");
     void (async () => {
       try {
         const { data, error } = await client
@@ -51,7 +56,7 @@ export default function ShopPage() {
     return () => {
       active = false;
     };
-  }, []);
+  });
 
   const visibleItems = items.filter((item) => filter === "All" || item.category === filter);
 

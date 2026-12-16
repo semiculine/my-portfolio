@@ -25,8 +25,16 @@ create table if not exists public.artworks (
   tools text[] not null default '{}',
   description text not null,
   image_url text not null,
+  crop_x double precision not null default 50,
+  crop_y double precision not null default 50,
+  crop_zoom double precision not null default 1,
   created_at timestamptz not null default now()
 );
+
+alter table public.artworks
+  add column if not exists crop_x double precision not null default 50,
+  add column if not exists crop_y double precision not null default 50,
+  add column if not exists crop_zoom double precision not null default 1;
 
 alter table public.projects enable row level security;
 alter table public.artworks enable row level security;

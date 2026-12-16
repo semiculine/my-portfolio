@@ -20,5 +20,8 @@ export interface ArtworkRecord {
   tools: string[];
   description: string;
   image_url: string;
+  crop_x?: number;
+  crop_y?: number;
+  crop_zoom?: number;
   created_at: string;
 }

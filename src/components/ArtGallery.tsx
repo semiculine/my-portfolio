@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import {
   artworks as localArtworks,
+  artworkImageStyle,
   artworkFilters,
   mapArtworkRecord,
   type Artwork,
@@ -158,7 +159,7 @@ export default function ArtGallery() {
               onClick={() => setSelectedIndex(index)}
               aria-label={`Open artwork: ${artwork.title}`}
             >
-              <img src={artwork.image} alt="" loading="lazy" />
+              <img src={artwork.image} alt="" loading="lazy" style={artworkImageStyle(artwork)} />
               <span className="art-card-overlay">
                 <span><b>{artwork.title}</b><small>{artwork.category}</small></span>
                 <span className="art-card-plus">↗</span>

@@ -1,5 +1,8 @@
+import type { CSSProperties } from "react";
 import type { ArtworkRecord } from "../lib/content-types";
 import { withBase } from "../lib/paths";
+
+export type ArtworkTone = "tall" | "short" | "medium";
 
 export type ArtworkCategory =
   | "Original Characters"
@@ -15,7 +18,24 @@ export interface Artwork {
   description: string;
   tools: string[];
   year: string;
-  tone: string;
+  tone: ArtworkTone;
+  crop_x?: number;
+  crop_y?: number;
+  crop_zoom?: number;
+}
+
+export function getArtworkTone(index: number): ArtworkTone {
+  return (["tall", "short", "medium"] as const)[index % 3];
+}
+
+export function artworkImageStyle(
+  artwork: Pick<Artwork, "crop_x" | "crop_y" | "crop_zoom">,
+): CSSProperties {
+  return {
+    objectFit: "cover",
+    objectPosition: `${artwork.crop_x ?? 50}% ${artwork.crop_y ?? 50}%`,
+    transform: `scale(${artwork.crop_zoom ?? 1})`,
+  };
 }
 
 export function mapArtworkRecord(record: ArtworkRecord, index: number): Artwork {
@@ -34,7 +54,10 @@ export function mapArtworkRecord(record: ArtworkRecord, index: number): Artwork 
     description: record.description,
     tools: record.tools,
     year,
-    tone: (["tall", "short", "medium"] as const)[index % 3],
+    tone: getArtworkTone(index),
+    crop_x: record.crop_x ?? 50,
+    crop_y: record.crop_y ?? 50,
+    crop_zoom: record.crop_zoom ?? 1,
   };
 }
 

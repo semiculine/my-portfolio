@@ -1,7 +1,22 @@
-import { useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import type { Session } from "@supabase/supabase-js";
 import { ArrowLeft, Check, ChevronDown, Github, ImagePlus, LogOut, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
-import { artworkFilters, type ArtworkCategory } from "../data/artworks";
+import {
+  artworkFilters,
+  artworkImageStyle,
+  getArtworkTone,
+  type ArtworkCategory,
+  type ArtworkTone,
+} from "../data/artworks";
 import type { ArtworkRecord, ProjectRecord } from "../lib/content-types";
 import { withBase } from "../lib/paths";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -30,7 +45,12 @@ interface ArtworkDraft {
   tools: string[];
   description: string;
   image_url: string;
+  crop_x: number;
+  crop_y: number;
+  crop_zoom: number;
 }
+
+type ArtworkFraming = Pick<ArtworkDraft, "crop_x" | "crop_y" | "crop_zoom">;
 
 const emptyProject = (): ProjectDraft => ({
   title: "",
@@ -51,7 +71,14 @@ const emptyArtwork = (): ArtworkDraft => ({
   tools: [],
   description: "",
   image_url: "",
+  crop_x: 50,
+  crop_y: 50,
+  crop_zoom: 1,
 });
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
 
 function messageFrom(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -191,6 +218,131 @@ function ImageUploader({
   );
 }
 
+function ArtworkCropEditor({
+  imageUrl,
+  tone,
+  framing,
+  onChange,
+}: {
+  imageUrl: string;
+  tone: ArtworkTone;
+  framing: ArtworkFraming;
+  onChange: (framing: ArtworkFraming) => void;
+}) {
+  const dragOrigin = useRef<{
+    pointerId: number;
+    clientX: number;
+    clientY: number;
+    width: number;
+    height: number;
+    cropX: number;
+    cropY: number;
+  } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    dragOrigin.current = {
+      pointerId: event.pointerId,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      width: bounds.width,
+      height: bounds.height,
+      cropX: framing.crop_x,
+      cropY: framing.crop_y,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragging(true);
+    event.preventDefault();
+  }
+
+  function moveDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const origin = dragOrigin.current;
+    if (!origin || origin.pointerId !== event.pointerId) return;
+    onChange({
+      ...framing,
+      crop_x: clamp(origin.cropX - ((event.clientX - origin.clientX) / origin.width) * 100, 0, 100),
+      crop_y: clamp(origin.cropY - ((event.clientY - origin.clientY) / origin.height) * 100, 0, 100),
+    });
+  }
+
+  function stopDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (dragOrigin.current?.pointerId !== event.pointerId) return;
+    dragOrigin.current = null;
+    setDragging(false);
+  }
+
+  return (
+    <div className="admin-art-framing">
+      <div className="admin-art-framing-heading">
+        <div>
+          <strong>Thumbnail framing</strong>
+          <small>Drag the preview or adjust the controls.</small>
+        </div>
+        <button
+          className="admin-secondary-button admin-crop-reset"
+          type="button"
+          onClick={() => onChange({ crop_x: 50, crop_y: 50, crop_zoom: 1 })}
+        >
+          Reset framing
+        </button>
+      </div>
+      <div
+        className={`art-card art-${tone} admin-art-preview-frame${dragging ? " is-dragging" : ""}`}
+        role="img"
+        aria-label="Drag to adjust the artwork thumbnail framing"
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={stopDrag}
+        onPointerCancel={stopDrag}
+      >
+        <img
+          src={imageUrl}
+          alt=""
+          draggable={false}
+          style={artworkImageStyle(framing)}
+        />
+      </div>
+      <div className="admin-crop-controls">
+        <label className="admin-field admin-crop-field">
+          <span>Horizontal <small>{Math.round(framing.crop_x)}%</small></span>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value={framing.crop_x}
+            onChange={(event) => onChange({ ...framing, crop_x: Number(event.currentTarget.value) })}
+          />
+        </label>
+        <label className="admin-field admin-crop-field">
+          <span>Vertical <small>{Math.round(framing.crop_y)}%</small></span>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value={framing.crop_y}
+            onChange={(event) => onChange({ ...framing, crop_y: Number(event.currentTarget.value) })}
+          />
+        </label>
+        <label className="admin-field admin-crop-field">
+          <span>Zoom <small>{framing.crop_zoom.toFixed(2)}x</small></span>
+          <input
+            type="range"
+            min="1"
+            max="2.5"
+            step="0.05"
+            value={framing.crop_zoom}
+            onChange={(event) => onChange({ ...framing, crop_zoom: Number(event.currentTarget.value) })}
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const [session, setSession] = useState<Session | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -262,6 +414,15 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (session) void loadEntries();
   }, [session]);
+
+  const artworkPreviewIndex = editingArtwork
+    ? Math.max(0, artworks.findIndex((artwork) => artwork.id === editingArtwork))
+    : 0;
+  const artworkPreviewTone = getArtworkTone(artworkPreviewIndex);
+
+  function updateArtworkFraming(framing: ArtworkFraming) {
+    setArtworkDraft((draft) => ({ ...draft, ...framing }));
+  }
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -357,6 +518,9 @@ export default function AdminDashboard() {
       tools: artworkDraft.tools,
       description: artworkDraft.description.trim(),
       image_url: artworkDraft.image_url.trim(),
+      crop_x: clamp(artworkDraft.crop_x, 0, 100),
+      crop_y: clamp(artworkDraft.crop_y, 0, 100),
+      crop_zoom: clamp(artworkDraft.crop_zoom, 1, 2.5),
     };
 
     try {
@@ -405,6 +569,9 @@ export default function AdminDashboard() {
       tools: artwork.tools,
       description: artwork.description,
       image_url: artwork.image_url,
+      crop_x: artwork.crop_x ?? 50,
+      crop_y: artwork.crop_y ?? 50,
+      crop_zoom: artwork.crop_zoom ?? 1,
     });
     setNotice("");
   }
@@ -586,6 +753,14 @@ export default function AdminDashboard() {
               <TagField label="Tools" values={artworkDraft.tools} onChange={(tools) => setArtworkDraft({ ...artworkDraft, tools })} placeholder="e.g. Procreate…" />
               <ImageUploader folder="artworks" value={artworkDraft.image_url} onUploaded={(image_url) => setArtworkDraft((draft) => ({ ...draft, image_url }))} />
               <label className="admin-field"><span>Image URL</span><input type="url" value={artworkDraft.image_url} onChange={(event) => setArtworkDraft({ ...artworkDraft, image_url: event.target.value })} required placeholder="Upload an image or paste a public URL" /></label>
+              {artworkDraft.image_url.trim() && (
+                <ArtworkCropEditor
+                  imageUrl={artworkDraft.image_url.trim()}
+                  tone={artworkPreviewTone}
+                  framing={artworkDraft}
+                  onChange={updateArtworkFraming}
+                />
+              )}
               <div className="admin-form-actions">
                 {editingArtwork && <button className="admin-secondary-button" type="button" onClick={() => { setArtworkDraft(emptyArtwork()); setEditingArtwork(null); }}>Cancel edit</button>}
                 <button className="admin-primary-button" type="submit" disabled={saving}>{saving ? "Saving…" : editingArtwork ? "Save changes" : "Add artwork"}</button>

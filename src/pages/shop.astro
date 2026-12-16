@@ -1,0 +1,13 @@
+---
+import ShopPage from "../components/ShopPage";
+import Navbar from "../components/Navbar";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout
+  title="Art Shop — Colin Esperanza"
+  description="Shop prints, stickers, and other artwork by Colin Esperanza."
+>
+  <Navbar client:load />
+  <ShopPage client:load />
+</Layout>

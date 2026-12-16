@@ -2,14 +2,15 @@ import {
   useEffect,
   useRef,
   useState,
-  type ChangeEvent,
-  type DragEvent,
   type FormEvent,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { ArrowLeft, Check, ChevronDown, Github, ImagePlus, LogOut, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import AdminImageUploader from "./AdminImageUploader";
+import AdminCommissionsManager from "./AdminCommissionsManager";
+import AdminShopManager from "./AdminShopManager";
 import {
   artworkFilters,
   artworkImageStyle,
@@ -23,8 +24,6 @@ import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
 const adminEmail = "cnesperanza707@gmail.com";
 const projectCategories = ["Full-Stack", "Frontend / UI-UX"] as const;
-const allowedImageTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const maxImageSize = 10 * 1024 * 1024;
 
 interface ProjectDraft {
   title: string;
@@ -139,82 +138,6 @@ function TagField({
       </div>
       <small>Press Enter or comma after each item.</small>
     </label>
-  );
-}
-
-function ImageUploader({
-  folder,
-  value,
-  onUploaded,
-}: {
-  folder: "projects" | "artworks";
-  value: string;
-  onUploaded: (url: string) => void;
-}) {
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState("");
-
-  async function uploadFile(file?: File) {
-    if (!file) return;
-    setUploadError("");
-
-    if (!allowedImageTypes.includes(file.type)) {
-      setUploadError("Choose a JPG, PNG, WebP, or GIF image.");
-      return;
-    }
-    if (file.size > maxImageSize) {
-      setUploadError("Images must be 10 MB or smaller.");
-      return;
-    }
-    if (!supabase) {
-      setUploadError("Supabase is not configured for this deployment.");
-      return;
-    }
-
-    setUploading(true);
-    const safeName = file.name.replace(/[^\w.-]+/g, "-");
-    const path = `${folder}/${crypto.randomUUID()}-${safeName}`;
-
-    try {
-      const { error } = await supabase.storage
-        .from("portfolio-media")
-        .upload(path, file, { cacheControl: "3600", contentType: file.type, upsert: false });
-      if (error) throw error;
-
-      const { data } = supabase.storage.from("portfolio-media").getPublicUrl(path);
-      onUploaded(data.publicUrl);
-    } catch (error) {
-      setUploadError(`Upload failed: ${messageFrom(error)}`);
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    void uploadFile(event.target.files?.[0]);
-    event.target.value = "";
-  }
-
-  function handleDrop(event: DragEvent<HTMLLabelElement>) {
-    event.preventDefault();
-    void uploadFile(event.dataTransfer.files[0]);
-  }
-
-  return (
-    <div className="admin-field">
-      <span>Image upload</span>
-      <label
-        className={`admin-dropzone ${uploading ? "is-uploading" : ""}`}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={handleDrop}
-      >
-        <input type="file" accept=".jpg,.jpeg,.png,.webp,.gif" onChange={handleFileChange} disabled={uploading} />
-        {value ? <img src={value} alt="Current upload preview" /> : <ImagePlus size={21} />}
-        <span>{uploading ? "Uploading…" : value ? "Drop or choose to replace image" : "Drop an image here or browse"}</span>
-        <small>JPG, PNG, WebP, or GIF · up to 10 MB</small>
-      </label>
-      {uploadError && <small className="admin-inline-error" role="alert">{uploadError}</small>}
-    </div>
   );
 }
 
@@ -350,7 +273,7 @@ export default function AdminDashboard() {
   const [authBusy, setAuthBusy] = useState(false);
   const [email, setEmail] = useState(adminEmail);
   const [password, setPassword] = useState("");
-  const [tab, setTab] = useState<"projects" | "artworks">("projects");
+  const [tab, setTab] = useState<"projects" | "artworks" | "commissions" | "shop">("projects");
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [artworks, setArtworks] = useState<ArtworkRecord[]>([]);
   const [loadingEntries, setLoadingEntries] = useState(false);
@@ -671,7 +594,7 @@ export default function AdminDashboard() {
           <div>
             <p className="admin-eyebrow">CONTENT STUDIO</p>
             <h1>Your portfolio, <span>your way.</span></h1>
-            <p className="admin-subheading">Add a project or artwork and it appears on the public portfolio.</p>
+            <p className="admin-subheading">Manage projects, artwork, commission inquiries, and shop products.</p>
           </div>
           <span className="admin-secure-pill"><span /> Signed in securely</span>
         </div>
@@ -686,6 +609,12 @@ export default function AdminDashboard() {
           </button>
           <button className={tab === "artworks" ? "is-active" : ""} role="tab" aria-selected={tab === "artworks"} onClick={() => setTab("artworks")}>
             Manage Artworks <span>{artworks.length}</span>
+          </button>
+          <button className={tab === "commissions" ? "is-active" : ""} role="tab" aria-selected={tab === "commissions"} onClick={() => setTab("commissions")}>
+            Manage Commissions
+          </button>
+          <button className={tab === "shop" ? "is-active" : ""} role="tab" aria-selected={tab === "shop"} onClick={() => setTab("shop")}>
+            Manage Shop
           </button>
         </div>
 
@@ -711,7 +640,7 @@ export default function AdminDashboard() {
                 <label className="admin-field"><span>Live URL <small>Optional</small></span><input type="url" value={projectDraft.live_url} onChange={(event) => setProjectDraft({ ...projectDraft, live_url: event.target.value })} placeholder="https://" /></label>
                 <label className="admin-field"><span>Repository URL <small>Optional</small></span><input type="url" value={projectDraft.repo_url} onChange={(event) => setProjectDraft({ ...projectDraft, repo_url: event.target.value })} placeholder="https://github.com/…" /></label>
               </div>
-              <ImageUploader folder="projects" value={projectDraft.thumbnail_url} onUploaded={(thumbnail_url) => setProjectDraft((draft) => ({ ...draft, thumbnail_url }))} />
+              <AdminImageUploader folder="projects" value={projectDraft.thumbnail_url} onUploaded={(thumbnail_url) => setProjectDraft((draft) => ({ ...draft, thumbnail_url }))} />
               <label className="admin-field"><span>Thumbnail URL <small>Optional</small></span><input type="url" value={projectDraft.thumbnail_url} onChange={(event) => setProjectDraft({ ...projectDraft, thumbnail_url: event.target.value })} placeholder="Uploaded image URL" /></label>
               <label className="admin-checkbox"><input type="checkbox" checked={projectDraft.featured} onChange={(event) => setProjectDraft({ ...projectDraft, featured: event.target.checked })} /><span>Feature this project at the top</span></label>
               <div className="admin-form-actions">
@@ -737,7 +666,7 @@ export default function AdminDashboard() {
               </div>
             </section>
           </div>
-        ) : (
+        ) : tab === "artworks" ? (
           <div className="admin-workspace">
             <form className="admin-form-card" onSubmit={saveArtwork}>
               <div className="admin-form-heading">
@@ -751,7 +680,7 @@ export default function AdminDashboard() {
               <label className="admin-field"><span>Category</span><span className="admin-select-wrap"><select value={artworkDraft.category} onChange={(event) => setArtworkDraft({ ...artworkDraft, category: event.target.value as ArtworkCategory })}>{artworkFilters.filter((category): category is ArtworkCategory => category !== "All").map((category) => <option key={category}>{category}</option>)}</select><ChevronDown size={15} /></span></label>
               <label className="admin-field"><span>Description</span><textarea value={artworkDraft.description} onChange={(event) => setArtworkDraft({ ...artworkDraft, description: event.target.value })} required rows={3} maxLength={500} placeholder="A little about this piece…" /></label>
               <TagField label="Tools" values={artworkDraft.tools} onChange={(tools) => setArtworkDraft({ ...artworkDraft, tools })} placeholder="e.g. Procreate…" />
-              <ImageUploader folder="artworks" value={artworkDraft.image_url} onUploaded={(image_url) => setArtworkDraft((draft) => ({ ...draft, image_url }))} />
+              <AdminImageUploader folder="artworks" value={artworkDraft.image_url} onUploaded={(image_url) => setArtworkDraft((draft) => ({ ...draft, image_url }))} />
               <label className="admin-field"><span>Image URL</span><input type="url" value={artworkDraft.image_url} onChange={(event) => setArtworkDraft({ ...artworkDraft, image_url: event.target.value })} required placeholder="Upload an image or paste a public URL" /></label>
               {artworkDraft.image_url.trim() && (
                 <ArtworkCropEditor
@@ -784,6 +713,10 @@ export default function AdminDashboard() {
               </div>
             </section>
           </div>
+        ) : tab === "commissions" ? (
+          <AdminCommissionsManager />
+        ) : (
+          <AdminShopManager />
         )}
       </div>
     </section>

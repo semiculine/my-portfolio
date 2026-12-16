@@ -4,10 +4,12 @@ import { ArrowDownToLine, Menu, Moon, Sun, X } from "lucide-react";
 import { withBase } from "../lib/paths";
 
 const links = [
-  { label: "Projects", id: "projects" },
-  { label: "Illustration", id: "illustration" },
-  { label: "About", id: "about" },
-  { label: "Contact", id: "contact" },
+  { label: "Projects", id: "projects", href: `${withBase("")}#projects` },
+  { label: "Illustration", id: "illustration", href: `${withBase("")}#illustration` },
+  { label: "About", id: "about", href: `${withBase("")}#about` },
+  { label: "Contact", id: "contact", href: `${withBase("")}#contact` },
+  { label: "Commissions", id: "commissions", href: withBase("commissions/") },
+  { label: "Shop", id: "shop", href: withBase("shop/") },
 ];
 
 export default function Navbar() {
@@ -24,9 +26,17 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
+    const currentPath = window.location.pathname.replace(/\/+$/, "");
+    if (currentPath === withBase("commissions").replace(/\/+$/, "")) {
+      setActive("commissions");
+    } else if (currentPath === withBase("shop").replace(/\/+$/, "")) {
+      setActive("shop");
+    }
+
     const sections = links
       .map(({ id }) => document.getElementById(id))
       .filter((section): section is HTMLElement => section !== null);
+    if (!sections.length) return;
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
@@ -51,13 +61,13 @@ export default function Navbar() {
   return (
     <header className="site-header">
       <nav className="nav-shell" aria-label="Main navigation">
-        <a className="nav-brand" href="#top" aria-label="Colin Esperanza, home">
+        <a className="nav-brand" href={`${withBase("")}#top`} aria-label="Colin Esperanza, home">
           <span className="brand-mark">ce</span>
           <span>colin<span className="brand-dot">.</span></span>
         </a>
         <div className="nav-links">
-          {links.map(({ label, id }) => (
-            <a className={`nav-link ${active === id ? "is-active" : ""}`} href={`#${id}`} key={id}>
+          {links.map(({ label, id, href }) => (
+            <a className={`nav-link ${active === id ? "is-active" : ""}`} href={href} key={id}>
               {active === id && <motion.span className="nav-active-pill" layoutId="nav-pill" />}
               <span>{label}</span>
             </a>
@@ -88,8 +98,8 @@ export default function Navbar() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
           >
-            {links.map(({ label, id }) => (
-              <a href={`#${id}`} key={id} onClick={() => setMenuOpen(false)}>{label}</a>
+            {links.map(({ label, id, href }) => (
+              <a href={href} key={id} onClick={() => setMenuOpen(false)}>{label}</a>
             ))}
             <a href={withBase("Colin_Esperanza_Resume.pdf")}>Resume ↗</a>
           </motion.div>

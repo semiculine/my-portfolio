@@ -36,11 +36,68 @@ alter table public.artworks
   add column if not exists crop_y double precision not null default 50,
   add column if not exists crop_zoom double precision not null default 1;
 
+create table if not exists public.commission_settings (
+  id integer primary key default 1 check (id = 1),
+  status text not null default 'closed' check (status in ('open', 'waitlist', 'closed')),
+  slots_available integer not null default 0 check (slots_available >= 0),
+  turnaround text not null default '',
+  tos text not null default ''
+);
+
+insert into public.commission_settings (id)
+values (1)
+on conflict (id) do nothing;
+
+create table if not exists public.commission_tiers (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  price text not null,
+  sample_image_url text,
+  description text not null,
+  deliverables text[] not null default '{}',
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.commission_requests (
+  id uuid primary key default gen_random_uuid(),
+  client_name text not null,
+  client_email text not null,
+  social_handle text,
+  tier_title text not null,
+  description text not null,
+  reference_links text[] not null default '{}',
+  status text not null default 'new'
+    check (status in ('new', 'accepted', 'in_progress', 'completed', 'declined')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.shop_items (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  category text not null check (category in ('Prints', 'Stickers', 'Digital', 'Zines')),
+  price text not null,
+  description text not null,
+  image_url text not null,
+  checkout_url text not null,
+  in_stock boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
 alter table public.projects enable row level security;
 alter table public.artworks enable row level security;
+alter table public.commission_settings enable row level security;
+alter table public.commission_tiers enable row level security;
+alter table public.commission_requests enable row level security;
+alter table public.shop_items enable row level security;
 
 grant select on public.projects, public.artworks to anon, authenticated;
 grant insert, update, delete on public.projects, public.artworks to authenticated;
+grant select on public.commission_settings, public.commission_tiers, public.shop_items to anon, authenticated;
+grant insert, update, delete on public.commission_settings, public.commission_tiers, public.shop_items to authenticated;
+grant insert on public.commission_requests to anon, authenticated;
+grant select, update, delete on public.commission_requests to authenticated;
 
 drop policy if exists "Projects are publicly readable" on public.projects;
 create policy "Projects are publicly readable"
@@ -129,6 +186,70 @@ create policy "Artwork delete requires admin email"
   on public.artworks as restrictive for delete
   to public
   using ((auth.jwt() ->> 'email') = 'cnesperanza707@gmail.com');
+
+drop policy if exists "Commission settings are publicly readable" on public.commission_settings;
+create policy "Commission settings are publicly readable"
+  on public.commission_settings for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Only Colin can manage commission settings" on public.commission_settings;
+create policy "Only Colin can manage commission settings"
+  on public.commission_settings for all
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'cnesperanza707@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'cnesperanza707@gmail.com');
+
+drop policy if exists "Commission tiers are publicly readable" on public.commission_tiers;
+create policy "Commission tiers are publicly readable"
+  on public.commission_tiers for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Only Colin can manage commission tiers" on public.commission_tiers;
+create policy "Only Colin can manage commission tiers"
+  on public.commission_tiers for all
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'cnesperanza707@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'cnesperanza707@gmail.com');
+
+drop policy if exists "Anyone can submit a commission request" on public.commission_requests;
+create policy "Anyone can submit a commission request"
+  on public.commission_requests for insert
+  to anon, authenticated
+  with check (status = 'new');
+
+drop policy if exists "Only Colin can read commission requests" on public.commission_requests;
+create policy "Only Colin can read commission requests"
+  on public.commission_requests for select
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'cnesperanza707@gmail.com');
+
+drop policy if exists "Only Colin can update commission requests" on public.commission_requests;
+create policy "Only Colin can update commission requests"
+  on public.commission_requests for update
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'cnesperanza707@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'cnesperanza707@gmail.com');
+
+drop policy if exists "Only Colin can delete commission requests" on public.commission_requests;
+create policy "Only Colin can delete commission requests"
+  on public.commission_requests for delete
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'cnesperanza707@gmail.com');
+
+drop policy if exists "Shop items are publicly readable" on public.shop_items;
+create policy "Shop items are publicly readable"
+  on public.shop_items for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Only Colin can manage shop items" on public.shop_items;
+create policy "Only Colin can manage shop items"
+  on public.shop_items for all
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'cnesperanza707@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'cnesperanza707@gmail.com');
 
 insert into storage.buckets (id, name, public)
 values ('portfolio-media', 'portfolio-media', true)

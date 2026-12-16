@@ -1,0 +1,13 @@
+---
+import CommissionsPage from "../components/CommissionsPage";
+import Navbar from "../components/Navbar";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout
+  title="Commissions — Colin Esperanza"
+  description="Commission a custom illustration from Colin Esperanza."
+>
+  <Navbar client:load />
+  <CommissionsPage client:load />
+</Layout>

@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { ArrowLeft, Check, ChevronDown, Github, ImagePlus, LogOut, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { artworkFilters, type ArtworkCategory } from "../data/artworks";
 import type { ArtworkRecord, ProjectRecord } from "../lib/content-types";
+import { withBase } from "../lib/paths";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
 const adminEmail = "cnesperanza707@gmail.com";
@@ -284,7 +285,7 @@ export default function AdminDashboard() {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "github",
-        options: { redirectTo: `${window.location.origin}/admin/` },
+        options: { redirectTo: `${window.location.origin}${withBase("admin/")}` },
       });
       if (error) setAuthMessage(error.message);
     } catch (error) {
@@ -451,7 +452,7 @@ export default function AdminDashboard() {
   if (!session) {
     return (
       <section className="admin-login-wrap">
-        <a className="admin-back-link" href="/"><ArrowLeft size={15} /> Back to portfolio</a>
+        <a className="admin-back-link" href={withBase("")}><ArrowLeft size={15} /> Back to portfolio</a>
         <div className="admin-login-card">
           <div className="admin-brand-mark">ce</div>
           <p className="admin-eyebrow">PRIVATE WORKSPACE</p>
@@ -490,7 +491,7 @@ export default function AdminDashboard() {
   return (
     <section className="admin-dashboard">
       <header className="admin-topbar">
-        <a className="admin-brand" href="/"><span className="admin-brand-mark">ce</span><span>Portfolio <b>/</b> Admin</span></a>
+        <a className="admin-brand" href={withBase("")}><span className="admin-brand-mark">ce</span><span>Portfolio <b>/</b> Admin</span></a>
         <div className="admin-account">
           <span className="admin-account-email">{session.user.email}</span>
           <button className="admin-icon-button" onClick={() => void loadEntries()} disabled={loadingEntries} aria-label="Refresh entries" title="Refresh entries"><RefreshCw size={16} /></button>

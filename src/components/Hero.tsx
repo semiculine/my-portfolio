@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { ArrowDown, ArrowRight, Github, Linkedin } from "lucide-react";
+import { withBase } from "../lib/paths";
 
 export default function Hero() {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -99,7 +100,7 @@ export default function Hero() {
                 <pre><code><span className="code-purple">const</span> <span className="code-blue">colin</span> = {"{"}<br />{"  "}<span className="code-coral">builds</span>: <span className="code-green">"for people"</span>,<br />{"  "}<span className="code-coral">creates</span>: <span className="code-green">"for fun"</span>,<br />{"  "}<span className="code-coral">always</span>: <span className="code-green">"learning"</span><br />{"};"}</code></pre>
               </div>
               <div className="showcase-art">
-                <img src="/art/sky-study.svg" alt="Colorful placeholder illustration of a sunset and clouds" />
+                <img src={withBase("art/sky-study.svg")} alt="Colorful placeholder illustration of a sunset and clouds" />
                 <span className="art-caption">a quiet afternoon <span>✳</span></span>
               </div>
             </div>

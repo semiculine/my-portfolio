@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownToLine, Menu, Moon, Sun, X } from "lucide-react";
+import { withBase } from "../lib/paths";
 
 const links = [
   { label: "Projects", id: "projects" },
@@ -66,7 +67,7 @@ export default function Navbar() {
           <button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${light ? "dark" : "light"} theme`}>
             {light ? <Moon size={16} /> : <Sun size={16} />}
           </button>
-          <a className="resume-button" href="/Colin_Esperanza_Resume.pdf">
+          <a className="resume-button" href={withBase("Colin_Esperanza_Resume.pdf")}>
             <span>Resume</span><ArrowDownToLine size={14} />
           </a>
           <button
@@ -90,7 +91,7 @@ export default function Navbar() {
             {links.map(({ label, id }) => (
               <a href={`#${id}`} key={id} onClick={() => setMenuOpen(false)}>{label}</a>
             ))}
-            <a href="/Colin_Esperanza_Resume.pdf">Resume ↗</a>
+            <a href={withBase("Colin_Esperanza_Resume.pdf")}>Resume ↗</a>
           </motion.div>
         )}
       </AnimatePresence>

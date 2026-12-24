@@ -88,7 +88,7 @@ export default function Navbar() {
           <button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${light ? "dark" : "light"} theme`}>
             {light ? <Moon size={16} /> : <Sun size={16} />}
           </button>
-          <a className="resume-button" href={withBase("Colin_Esperanza_Resume.pdf")}>
+          <a className="resume-button" href={withBase("Colin_Esperanza_Resume_SWE_2026.pdf")}>
             <span>Resume</span><ArrowDownToLine size={14} />
           </a>
           <button

@@ -51,6 +51,19 @@ function safeReferenceUrl(value: string): string | null {
   }
 }
 
+function normalizeReferenceLinks(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+  }
+  if (typeof value === "string" && value.trim()) {
+    return value
+      .split(/[\r\n,]+/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
 export default function AdminCommissionsManager() {
   const [settings, setSettings] = useState(defaultSettings);
   const [tiers, setTiers] = useState<CommissionTier[]>([]);
@@ -287,30 +300,33 @@ export default function AdminCommissionsManager() {
           <span className="admin-list-count">{requests.length.toString().padStart(2, "0")}</span>
         </div>
         <div className="admin-request-list">
-          {requests.map((request) => (
-            <article className="admin-request" key={request.id}>
-              <div className="admin-request-head">
-                <div><strong>{request.client_name}</strong><a href={`mailto:${request.client_email}`}>{request.client_email}</a></div>
-                <span>{new Date(request.created_at).toLocaleString()}</span>
-              </div>
-              <div className="admin-request-meta"><b>{request.tier_title}</b>{request.social_handle && <span>{request.social_handle}</span>}</div>
-              <p>{request.description}</p>
-              {request.reference_links.length > 0 && (
-                <div className="admin-reference-links">
-                  {request.reference_links.map((link) => {
-                    const safeUrl = safeReferenceUrl(link);
-                    return safeUrl
-                      ? <a href={safeUrl} key={link} target="_blank" rel="noopener noreferrer">{link}</a>
-                      : <span key={link}>{link}</span>;
-                  })}
+          {requests.map((request) => {
+            const referenceLinks = normalizeReferenceLinks(request.reference_links);
+            return (
+              <article className="admin-request" key={request.id}>
+                <div className="admin-request-head">
+                  <div><strong>{request.client_name}</strong><a href={`mailto:${request.client_email}`}>{request.client_email}</a></div>
+                  <span>{new Date(request.created_at).toLocaleString()}</span>
                 </div>
-              )}
-              <div className="admin-request-actions">
-                <label className="admin-field"><span>Status</span><select value={request.status} onChange={(event) => void updateRequestStatus(request, event.target.value as CommissionRequestStatus)}>{requestStatuses.map((status) => <option value={status} key={status}>{status.replace("_", " ")}</option>)}</select></label>
-                <button className="admin-secondary-button is-danger" onClick={() => void deleteRequest(request)} type="button"><Trash2 size={14} /> Delete</button>
-              </div>
-            </article>
-          ))}
+                <div className="admin-request-meta"><b>{request.tier_title}</b>{request.social_handle && <span>{request.social_handle}</span>}</div>
+                <p>{request.description}</p>
+                {referenceLinks.length > 0 && (
+                  <div className="admin-reference-links">
+                    {referenceLinks.map((link, idx) => {
+                      const safeUrl = safeReferenceUrl(link);
+                      return safeUrl
+                        ? <a href={safeUrl} key={`${link}-${idx}`} target="_blank" rel="noopener noreferrer">{link}</a>
+                        : <span key={`${link}-${idx}`}>{link}</span>;
+                    })}
+                  </div>
+                )}
+                <div className="admin-request-actions">
+                  <label className="admin-field"><span>Status</span><select value={request.status} onChange={(event) => void updateRequestStatus(request, event.target.value as CommissionRequestStatus)}>{requestStatuses.map((status) => <option value={status} key={status}>{status.replace("_", " ")}</option>)}</select></label>
+                  <button className="admin-secondary-button is-danger" onClick={() => void deleteRequest(request)} type="button"><Trash2 size={14} /> Delete</button>
+                </div>
+              </article>
+            );
+          })}
           {!requests.length && !loading && <p className="admin-empty-list">No commission requests yet.</p>}
         </div>
       </section>

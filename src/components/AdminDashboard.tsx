@@ -11,6 +11,7 @@ import { ArrowLeft, Check, ChevronDown, Github, ImagePlus, LogOut, Pencil, Plus,
 import AdminImageUploader from "./AdminImageUploader";
 import AdminCommissionsManager from "./AdminCommissionsManager";
 import AdminShopManager from "./AdminShopManager";
+import AdminResumeUploader from "./AdminResumeUploader";
 import {
   artworkFilters,
   artworkImageStyle,
@@ -24,7 +25,7 @@ import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import { useAstroPageLoad } from "../lib/use-astro-page-load";
 
 const adminEmail = "cnesperanza707@gmail.com";
-const projectCategories = ["Full-Stack", "Frontend / UI-UX"] as const;
+const projectCategories = ["Full-Stack", "Frontendhan / UI-UX"] as const;
 
 interface ProjectDraft {
   title: string;
@@ -274,7 +275,7 @@ export default function AdminDashboard() {
   const [authBusy, setAuthBusy] = useState(false);
   const [email, setEmail] = useState(adminEmail);
   const [password, setPassword] = useState("");
-  const [tab, setTab] = useState<"projects" | "artworks" | "commissions" | "shop">("projects");
+  const [tab, setTab] = useState<"projects" | "artworks" | "commissions" | "shop" | "resume">("projects");
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [artworks, setArtworks] = useState<ArtworkRecord[]>([]);
   const [loadingEntries, setLoadingEntries] = useState(false);
@@ -285,6 +286,48 @@ export default function AdminDashboard() {
   const [artworkDraft, setArtworkDraft] = useState<ArtworkDraft>(emptyArtwork);
   const [editingProject, setEditingProject] = useState<string | null>(null);
   const [editingArtwork, setEditingArtwork] = useState<string | null>(null);
+
+
+  /*const handleGitHubLogin = async () => {
+    if (!supabase) return;
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "github",
+      options: {
+        redirectTo: `${window.location.origin}${withBase("admin/")}`,
+      },
+    });
+
+    if (error) {
+      console.error("GitHub login error:", error.message);
+    }
+  };*/
+
+  const handleResumeUpload = async (file: File) => {
+    if (!supabase) {
+      throw new Error("Supabase is not configured.");
+    }
+
+    if (file.type !== "application/pdf") {
+      throw new Error("Please upload a PDF file.");
+    }
+
+    const filePath = `resume-${Date.now()}.pdf`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("resume")
+      .upload(filePath, file, { contentType: "application/pdf", upsert: true });
+
+    if (uploadError) throw uploadError;
+
+    const { data } = supabase.storage.from("resume").getPublicUrl(filePath);
+
+    const { error: dbError } = await supabase
+      .from("site_settings")
+      .upsert({ key: "resume_url", value: data.publicUrl });
+
+    if (dbError) throw dbError;
+  };
 
   useAstroPageLoad(() => {
     let active = true;
@@ -307,6 +350,9 @@ export default function AdminDashboard() {
         setSession(null);
         setAuthMessage(`This dashboard is only available to ${adminEmail}.`);
         signOutTimeout = window.setTimeout(() => {
+          if (!client) {
+            throw new Error("Supabase is not configured.");
+          }
           void client.auth.signOut({ scope: "local" })
             .then(({ error }) => {
               if (error && active) setAuthMessage(`Could not clear the unauthorized session: ${error.message}`);
@@ -652,6 +698,9 @@ export default function AdminDashboard() {
           <button className={tab === "shop" ? "is-active" : ""} role="tab" aria-selected={tab === "shop"} onClick={() => setTab("shop")}>
             Manage Shop
           </button>
+          <button className={tab === "resume" ? "is-active" : ""} role="tab" aria-selected={tab === "resume"} onClick={() => setTab("resume")}>
+            Manage Resume
+          </button>
         </div>
 
         {tab === "projects" ? (
@@ -751,8 +800,10 @@ export default function AdminDashboard() {
           </div>
         ) : tab === "commissions" ? (
           <AdminCommissionsManager />
-        ) : (
+        ) : tab === "shop" ? (
           <AdminShopManager />
+        ) : (
+          <AdminResumeUploader onUpload={handleResumeUpload} />
         )}
       </div>
     </section>

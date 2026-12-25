@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownToLine, Menu, Moon, Sun, X } from "lucide-react";
 import { withBase } from "../lib/paths";
 import { useAstroPageLoad } from "../lib/use-astro-page-load";
+import { supabase } from "../lib/supabase";
 
 const links = [
   { label: "Projects", id: "projects", href: `${withBase("")}#projects` },
@@ -17,6 +18,9 @@ export default function Navbar() {
   const [active, setActive] = useState("projects");
   const [light, setLight] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [resumeHref, setResumeHref] = useState(
+    withBase("Colin_Esperanza_Resume_SWE_2026.pdf")
+  );
 
   useAstroPageLoad(() => {
     let initialLight = false;
@@ -37,6 +41,21 @@ export default function Navbar() {
   });
 
   useEffect(() => {
+    let isMounted = true;
+
+    if (supabase) {
+      supabase
+        .from("site_settings")
+        .select("value")
+        .eq("key", "resume_url")
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (!error && data?.value && isMounted) {
+            setResumeHref(data.value);
+          }
+        });
+    }
+
     const currentPath = window.location.pathname.replace(/\/+$/, "");
     if (currentPath === withBase("commissions").replace(/\/+$/, "")) {
       setActive("commissions");
@@ -47,7 +66,18 @@ export default function Navbar() {
     const sections = links
       .map(({ id }) => document.getElementById(id))
       .filter((section): section is HTMLElement => section !== null);
-    if (!sections.length) return;
+
+    if (!sections.length) {
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    <a className="resume-button" href={resumeHref} target="_blank" rel="noreferrer">
+      <span>Resume</span>
+      <ArrowDownToLine size={14} />
+    </a>
+
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
@@ -58,7 +88,11 @@ export default function Navbar() {
       { rootMargin: "-25% 0px -55% 0px", threshold: [0, 0.25, 0.5] },
     );
     sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
+
+    return () => {
+      isMounted = false;
+      observer.disconnect();
+    };
   }, []);
 
   function toggleTheme() {

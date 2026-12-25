@@ -88,7 +88,7 @@ export default function Navbar() {
           <button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${light ? "dark" : "light"} theme`}>
             {light ? <Moon size={16} /> : <Sun size={16} />}
           </button>
-          <a className="resume-button" href={withBase("Colin_Esperanza_Resume_SWE_2026.pdf")}>
+          <a className="resume-button" href={withBase("Colin_Esperanza_Resume_SWE_2026.pdf")} target="_blank" rel="noopener noreferrer">
             <span>Resume</span><ArrowDownToLine size={14} />
           </a>
           <button
@@ -112,7 +112,9 @@ export default function Navbar() {
             {links.map(({ label, id, href }) => (
               <a href={href} key={id} onClick={() => setMenuOpen(false)}>{label}</a>
             ))}
-            <a href={withBase("Colin_Esperanza_Resume.pdf")}>Resume ↗</a>
+            <a href={withBase("Colin_Esperanza_Resume_SWE_2026.pdf")} target="_blank" rel="noopener noreferrer">
+              Resume ↗
+            </a>
           </motion.div>
         )}
       </AnimatePresence>

@@ -25,7 +25,7 @@ import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import { useAstroPageLoad } from "../lib/use-astro-page-load";
 
 const adminEmail = "cnesperanza707@gmail.com";
-const projectCategories = ["Full-Stack", "Frontendhan / UI-UX"] as const;
+const projectCategories = ["Full-Stack", "Frontend / UI-UX"] as const;
 
 interface ProjectDraft {
   title: string;
